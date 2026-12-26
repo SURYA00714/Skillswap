@@ -1910,7 +1910,7 @@ class ProfileManager {
         
         // Toggle form fields
         formElements.forEach(el => {
-            if (el.id === 'uploadImageBtn' || el.id === 'removePhotoBtn' || el.id === 'profileFileInput' || el.classList.contains('theme-toggle-btn')) {
+            if (el.id === 'uploadImageBtn' || el.id === 'removePhotoBtn' || el.id === 'profileFileInput') {
                 el.disabled = false;
                 return;
             }

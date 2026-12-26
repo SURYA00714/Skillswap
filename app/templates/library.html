@@ -39,27 +39,6 @@
     .form-input { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; box-sizing: border-box; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
     .btn-cancel { border: 1px solid #cbd5e1; background: #fff; padding: 8px 16px; border-radius: 8px; cursor: pointer; }
-
-    /* Dark Mode Overrides */
-    [data-theme="dark"] .lib-header h1,
-    [data-theme="dark"] .res-title,
-    [data-theme="dark"] .modal-title { color: #f8fafc; }
-    [data-theme="dark"] .res-desc,
-    [data-theme="dark"] .form-group label { color: #94a3b8; }
-    [data-theme="dark"] .search-filter-row,
-    [data-theme="dark"] .resource-card,
-    [data-theme="dark"] .modal-box {
-      background: #0f172a; border-color: #1e293b; color: #f1f5f9;
-    }
-    [data-theme="dark"] .res-meta { border-top-color: #1e293b; }
-    [data-theme="dark"] .search-input,
-    [data-theme="dark"] .category-select,
-    [data-theme="dark"] .form-input {
-      background: #1e293b; border-color: #334155; color: #f8fafc;
-    }
-    [data-theme="dark"] .btn-cancel { background: #1e293b; border-color: #334155; color: #e2e8f0; }
-    .empty-library-box { grid-column: 1/-1; background:#fff; border-radius:12px; border: 1px dashed #cbd5e1; text-align:center; padding: 50px; }
-    [data-theme="dark"] .empty-library-box { background: #0f172a; border-color: #334155; color: #f1f5f9; }
   </style>
 </head>
 <body>
@@ -80,9 +59,6 @@
         <a href="{{ url_for('main.logout') }}" class="nav-link login-btn"><i class="fas fa-sign-out-alt"></i><span>Logout</span></a>
       </nav>
       <div class="nav-right-actions" style="display:flex;align-items:center;gap:12px;">
-        <button class="theme-toggle-btn" title="Toggle Light / Dark Mode" aria-label="Toggle Light / Dark Mode">
-          <i class="fas fa-moon"></i>
-        </button>
         <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open Navigation Menu">
           <span></span><span></span><span></span>
         </button>
@@ -203,7 +179,7 @@
 
         if (items.length === 0) {
           grid.innerHTML = `
-            <div class="empty-library-box">
+            <div style="grid-column: 1/-1; background:#fff; border-radius:12px; border: 1px dashed #cbd5e1; text-align:center; padding: 50px;">
               <i class="fas fa-folder-open fa-3x" style="color:#94a3b8; margin-bottom:12px;"></i>
               <h3>No resources found</h3>
               <p style="color:#64748b;">Be the first to share a file or guide with the community!</p>
@@ -277,6 +253,6 @@
 
     document.addEventListener('DOMContentLoaded', fetchResources);
   </script>
-  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/mobile-menu.js') }}"></script>
 </body>
 </html>

@@ -1,7 +1,9 @@
 import os
 from flask import Blueprint, render_template, request, redirect, url_for, session, jsonify, current_app
+from werkzeug.security import generate_password_hash, check_password_hash
 from firebase_admin import storage, firestore
 from .firebase_config import db, bucket
+from .models import db as sql_db, User as SqlUser
 from datetime import datetime, timedelta
 import random
 from math import ceil
@@ -54,16 +56,7 @@ def get_avatar_url(photo_url, name, email=""):
     ]
     bg_color = color_palette[hash_val % len(color_palette)]
     
-    import base64
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">'
-        f'<rect width="100" height="100" rx="50" fill="#{bg_color}"/>'
-        f'<text x="50" y="54" font-family="Inter,Arial,sans-serif" font-size="46" '
-        f'font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">{initial}</text>'
-        f'</svg>'
-    )
-    b64_svg = base64.b64encode(svg.encode('utf-8')).decode('ascii')
-    return f"data:image/svg+xml;base64,{b64_svg}"
+    return f"https://ui-avatars.com/api/?name={urllib.parse.quote(initial)}&background={bg_color}&color=fff&size=150&font-size=0.55&bold=true&rounded=true"
 
 
 # ---------------------- Landing Page --------------
@@ -338,6 +331,146 @@ def logout():
     session.clear()
     return redirect(url_for('main.landing'))
 
+def _sync_user_to_sql(user_id, user_data):
+    """Synchronize user document from NoSQL store into SQLAlchemy (SQLite/PostgreSQL)."""
+    try:
+        email = (user_data.get('email') or '').strip().lower()
+        if not email:
+            return
+        sql_user = SqlUser.query.filter_by(id=user_id).first()
+        if not sql_user:
+            sql_user = SqlUser.query.filter_by(email=email).first()
+        if not sql_user:
+            sql_user = SqlUser(id=user_id, email=email)
+            sql_db.session.add(sql_user)
+
+        sql_user.fullName = user_data.get('name') or user_data.get('fullName') or sql_user.fullName
+        if user_data.get('password'):
+            sql_user.password = user_data.get('password')
+        sql_user.title = user_data.get('headline') or user_data.get('title') or sql_user.title
+        sql_user.bio = user_data.get('about') or user_data.get('bio') or sql_user.bio
+        sql_user.city = user_data.get('city') or sql_user.city
+        sql_user.state = user_data.get('state') or sql_user.state
+        sql_user.skillLevel = user_data.get('skillLevel') or sql_user.skillLevel
+        sql_user.profilePhotoUrl = user_data.get('photo_url') or user_data.get('profilePhotoUrl') or sql_user.profilePhotoUrl
+        sql_user.profileVisibility = user_data.get('profileVisibility') or sql_user.profileVisibility or 'Public'
+        if 'offeredSkill' in user_data:
+            sql_user.offeredSkills = user_data.get('offeredSkill') or []
+        if 'requestedSkill' in user_data:
+            sql_user.wantedSkills = user_data.get('requestedSkill') or []
+        if 'availability' in user_data:
+            avail = user_data.get('availability')
+            sql_user.availability = avail if isinstance(avail, list) else ([avail] if avail else [])
+        if 'onboarding_completed' in user_data:
+            sql_user.onboarding_completed = bool(user_data.get('onboarding_completed'))
+
+        sql_db.session.commit()
+    except Exception as sync_err:
+        try:
+            sql_db.session.rollback()
+        except Exception:
+            pass
+        print(f"SQL user sync notice: {sync_err}")
+
+@main.route('/api/auth/signup', methods=['POST'])
+def api_signup():
+    try:
+        data = request.get_json() or {}
+        email = (data.get('email') or '').strip().lower()
+        password = data.get('password') or ''
+        gender = data.get('gender') or 'Prefer not to say'
+        name = (data.get('name') or '').strip()
+
+        if not email or '@' not in email:
+            return jsonify({'status': 'error', 'error': 'Please enter a valid email address.'}), 400
+        if len(password) < 6:
+            return jsonify({'status': 'error', 'error': 'Password must be at least 6 characters.'}), 400
+
+        existing = list(db.collection('users').where('email', '==', email).stream())
+        if existing:
+            return jsonify({'status': 'error', 'error': 'Email already in use. Try signing in.'}), 400
+
+        user_id = f"user_{uuid.uuid4().hex[:16]}"
+        password_hash = generate_password_hash(password)
+        now_iso = datetime.utcnow().isoformat()
+        display_name = name or email.split('@')[0]
+
+        user_record = {
+            'id': user_id,
+            'uid': user_id,
+            'email': email,
+            'name': display_name,
+            'password': password_hash,
+            'gender': gender,
+            'createdAt': now_iso,
+            'updatedAt': now_iso,
+            'profileVisibility': 'Public',
+            'photo_url': '/static/default-profile.svg',
+            'offeredSkill': [],
+            'requestedSkill': [],
+            'onboarding_completed': False
+        }
+
+        db.collection('users').document(user_id).set(user_record)
+        _sync_user_to_sql(user_id, user_record)
+
+        session['user_id'] = user_id
+        session['logged_in'] = True
+
+        return jsonify({
+            'status': 'success',
+            'message': 'Account created successfully!',
+            'user_id': user_id,
+            'redirect_url': '/onboarding'
+        })
+    except Exception as e:
+        print(f"Signup error: {str(e)}")
+        return jsonify({'status': 'error', 'error': str(e)}), 500
+
+@main.route('/api/auth/login', methods=['POST'])
+def api_login():
+    try:
+        data = request.get_json() or {}
+        email = (data.get('email') or '').strip().lower()
+        password = data.get('password') or ''
+
+        if not email or not password:
+            return jsonify({'status': 'error', 'error': 'Please fill in all fields.'}), 400
+
+        matches = list(db.collection('users').where('email', '==', email).stream())
+        if not matches:
+            return jsonify({'status': 'error', 'error': 'No account found. Please sign up.'}), 404
+
+        user_doc = matches[0]
+        user_data = user_doc.to_dict()
+        stored_pw = user_data.get('password')
+
+        if stored_pw:
+            if not check_password_hash(stored_pw, password):
+                return jsonify({'status': 'error', 'error': 'Incorrect password.'}), 401
+        else:
+            # Seeded/legacy account without password: set password on first local sign-in
+            password_hash = generate_password_hash(password)
+            db.collection('users').document(user_doc.id).set({'password': password_hash}, merge=True)
+            user_data['password'] = password_hash
+
+        _sync_user_to_sql(user_doc.id, user_data)
+
+        session['user_id'] = user_doc.id
+        session['logged_in'] = True
+
+        needs_onboarding = not user_data.get('onboarding_completed', False)
+        return jsonify({
+            'status': 'success',
+            'message': 'Signed in successfully!',
+            'user_id': user_doc.id,
+            'needs_onboarding': needs_onboarding,
+            'redirect_url': '/onboarding' if needs_onboarding else '/app'
+        })
+    except Exception as e:
+        print(f"Login error: {str(e)}")
+        return jsonify({'status': 'error', 'error': str(e)}), 500
+
 @main.route('/set-session', methods=['POST'])
 def set_session():
     try:
@@ -367,7 +500,7 @@ def set_session():
                 session['user_id'] = existing_doc.id
 
         if not user_doc.exists:
-            user_doc_ref.set({
+            new_user_data = {
                 'id': user_id,
                 'email': email,
                 'name': email.split('@')[0] if email else 'User',
@@ -375,9 +508,12 @@ def set_session():
                 'profileVisibility': 'Public',
                 'photo_url': '/static/default-profile.svg',
                 'onboarding_completed': False
-            })
+            }
+            user_doc_ref.set(new_user_data)
+            _sync_user_to_sql(user_id, new_user_data)
         else:
             u_data = user_doc.to_dict()
+            _sync_user_to_sql(user_doc.id, u_data)
             needs_onboarding = not u_data.get('onboarding_completed', False)
         
         redirect_url = '/onboarding' if needs_onboarding else '/app'
@@ -409,6 +545,9 @@ def save_onboarding():
         data = request.get_json() or {}
         data['onboarding_completed'] = True
         db.collection('users').document(user_id).set(data, merge=True)
+        updated_doc = db.collection('users').document(user_id).get()
+        if updated_doc.exists:
+            _sync_user_to_sql(user_id, updated_doc.to_dict())
         return jsonify({'status': 'success', 'message': 'Onboarding saved successfully'})
     except Exception as e:
         return jsonify({'status': 'error', 'message': str(e)}), 500
@@ -1239,63 +1378,6 @@ def update_status(swap_id):
         return jsonify({'status': 'error', 'message': str(e)}), 500
 
 # ------------------ API Endpoints ------------------
-@main.route('/api/db-status')
-def api_db_status():
-    """Public diagnostic endpoint to verify Neon cloud database connectivity and tables"""
-    import os
-    env_keys = {
-        'DATABASE_URL': bool(os.environ.get('DATABASE_URL')),
-        'POSTGRES_URL': bool(os.environ.get('POSTGRES_URL')),
-        'POSTGRES_URL_NON_POOLING': bool(os.environ.get('POSTGRES_URL_NON_POOLING')),
-        'AWS_ENDPOINT_URL_S3': bool(os.environ.get('AWS_ENDPOINT_URL_S3')),
-        'VERCEL': bool(os.environ.get('VERCEL')),
-    }
-    
-    # Extract host safely without exposing passwords
-    raw_url = (
-        os.environ.get('DATABASE_URL')
-        or os.environ.get('POSTGRES_URL')
-        or os.environ.get('POSTGRES_URL_NON_POOLING')
-    )
-    db_host = 'None (No DB URL found in environment)'
-    if raw_url:
-        try:
-            parts = raw_url.split('@')[-1].split('/')[0]
-            db_host = parts.split('?')[0]
-        except Exception:
-            db_host = 'Present but unparseable'
-
-    connection_status = 'failed'
-    table_counts = {}
-    err_msg = None
-
-    try:
-        from .firebase_config import _get_pg_connection
-        conn = _get_pg_connection()
-        if conn:
-            with conn.cursor() as cur:
-                connection_status = 'connected'
-                for t in ['users', 'library_resources', 'swaps', 'stored_files', 'nosql_kv_store']:
-                    try:
-                        cur.execute(f"SELECT count(*) FROM {t};")
-                        table_counts[t] = cur.fetchone()[0]
-                    except Exception:
-                        table_counts[t] = 'table missing'
-            conn.close()
-        else:
-            err_msg = 'Could not establish connection to PostgreSQL'
-    except Exception as e:
-        err_msg = str(e)
-
-    return jsonify({
-        'status': 'healthy' if connection_status == 'connected' else 'unhealthy',
-        'db_host': db_host,
-        'connection': connection_status,
-        'environment_flags': env_keys,
-        'tables': table_counts,
-        'error': err_msg
-    })
-
 @main.route('/api/debug/swaps')
 def debug_swaps():
     """Debug endpoint to check swap data"""
@@ -1730,19 +1812,17 @@ def api_conversations_v2():
             if not ts:
                 return datetime.utcnow()
             if hasattr(ts, 'to_date'):
-                dt_obj = ts.to_date()
-            elif hasattr(ts, 'seconds'):
-                dt_obj = datetime.fromtimestamp(ts.seconds)
-            elif isinstance(ts, datetime):
-                dt_obj = ts
-            elif isinstance(ts, str):
+                return ts.to_date()
+            if hasattr(ts, 'seconds'):
+                return datetime.fromtimestamp(ts.seconds)
+            if isinstance(ts, datetime):
+                return ts
+            if isinstance(ts, str):
                 try:
-                    dt_obj = datetime.fromisoformat(ts.replace('Z', '+00:00'))
+                    return datetime.fromisoformat(ts.replace('Z', '+00:00'))
                 except Exception:
-                    dt_obj = datetime.utcnow()
-            else:
-                dt_obj = datetime.utcnow()
-            return dt_obj.replace(tzinfo=None) if hasattr(dt_obj, 'tzinfo') and dt_obj.tzinfo else dt_obj
+                    pass
+            return datetime.utcnow()
 
         for conv in conversations_list:
             dt = _parse_ts(conv.get('timestamp'))
@@ -2525,18 +2605,13 @@ def api_library():
     if resource_type == 'file' and 'file' in request.files:
         uploaded_file = request.files['file']
         if uploaded_file and uploaded_file.filename != '':
-            try:
-                from .storage_helper import save_uploaded_file
-                file_id, file_url, file_name, file_size = save_uploaded_file(uploaded_file, uploaded_file.filename)
-            except Exception as up_err:
-                print(f"⚠️ Cloud upload notice ({up_err}), saving local fallback.")
-                raw_filename = secure_filename(uploaded_file.filename)
-                unique_name = f"{uuid.uuid4().hex[:8]}_{raw_filename}"
-                save_path = os.path.join(current_app.config['LIBRARY_UPLOAD_FOLDER'], unique_name)
-                uploaded_file.save(save_path)
-                file_url = f"/static/uploads/library/{unique_name}"
-                file_name = raw_filename
-                file_size = os.path.getsize(save_path)
+            raw_filename = secure_filename(uploaded_file.filename)
+            unique_name = f"{uuid.uuid4().hex[:8]}_{raw_filename}"
+            save_path = os.path.join(current_app.config['LIBRARY_UPLOAD_FOLDER'], unique_name)
+            uploaded_file.save(save_path)
+            file_url = f"/static/uploads/library/{unique_name}"
+            file_name = raw_filename
+            file_size = os.path.getsize(save_path)
 
     resource_id = str(uuid.uuid4())
     resource_data = {
@@ -2555,21 +2630,3 @@ def api_library():
     }
     db.collection('library_resources').document(resource_id).set(resource_data)
     return jsonify({'status': 'success', 'message': 'Resource added to Library!', 'resource': resource_data})
-
-@main.route('/api/library/download/<file_id>')
-def api_library_download(file_id):
-    """Serve uploaded library files reliably from Neon S3 or PostgreSQL across serverless restarts"""
-    from flask import send_file, abort
-    try:
-        from .storage_helper import get_stored_file
-        filename, mimetype, buf = get_stored_file(file_id)
-        if buf and filename:
-            return send_file(
-                buf,
-                download_name=filename,
-                mimetype=mimetype or 'application/octet-stream',
-                as_attachment=False
-            )
-    except Exception as e:
-        print(f"⚠️ Error downloading file {file_id}: {e}")
-    return abort(404, description="File not found or expired.")

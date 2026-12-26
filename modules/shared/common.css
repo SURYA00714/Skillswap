@@ -22,17 +22,6 @@
   --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -2px rgba(0,0,0,0.05);
   --transition: all 0.25s ease;
 }
-
-[data-theme="dark"] {
-  --text: #f1f5f9;
-  --text-light: #94a3b8;
-  --text-lighter: #64748b;
-  --background: #0f172a;
-  --surface: #1e293b;
-  --surface-dark: #141e30;
-  --border: #334155;
-}
-
 * {
   box-sizing: border-box;
   margin: 0;
@@ -243,61 +232,4 @@ body {
 .badge-warning {
   background: #fef3c7;
   color: #b45309;
-}
-
-/* Theme Toggle Button */
-.theme-toggle-btn {
-  background: #e5e7eb;
-  border: none;
-  width: 96px;
-  height: 38px;
-  border-radius: 20px;
-  display: inline-flex;
-  align-items: center;
-  padding: 3px;
-  cursor: pointer;
-  position: relative;
-  transition: all 0.3s ease;
-  user-select: none;
-}
-
-.theme-toggle-btn .theme-toggle-thumb {
-  width: 32px;
-  height: 32px;
-  background: #ffffff;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.2);
-  color: #64748b;
-  position: absolute;
-  left: 3px;
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.theme-toggle-btn .theme-toggle-text {
-  font-size: 10px;
-  font-weight: 700;
-  color: #64748b;
-  width: 100%;
-  text-align: right;
-  padding-right: 12px;
-}
-
-[data-theme="dark"] .theme-toggle-btn {
-  background: #334155;
-}
-
-[data-theme="dark"] .theme-toggle-btn .theme-toggle-thumb {
-  transform: translateX(58px);
-  background: #0f172a;
-  color: #94a3b8;
-}
-
-[data-theme="dark"] .theme-toggle-btn .theme-toggle-text {
-  text-align: left;
-  padding-left: 12px;
-  padding-right: 0;
-  color: #94a3b8;
 }

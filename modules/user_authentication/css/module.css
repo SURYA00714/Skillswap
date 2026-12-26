@@ -160,12 +160,6 @@
   border-radius: 12px;
   font-weight: 600;
 }
-
-[data-theme="dark"] .badge-current {
-  background: rgba(16, 185, 129, 0.2);
-  color: #34d399;
-}
-
 /* Toggle Switch */
 .toggle-switch {
   position: relative;

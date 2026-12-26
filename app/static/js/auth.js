@@ -16,36 +16,30 @@ let firebaseAuth = null;
 let firebaseDb = null;
 let isFirebaseInitialized = false;
 
-// Initialize Firebase when DOM loads
+// Initialize auth & optional Firebase when DOM loads
 document.addEventListener('DOMContentLoaded', function() {
     console.log("📄 DOM Content Loaded");
+    setupFormListeners();
     initializeFirebase();
 });
 
 function initializeFirebase() {
     try {
-        // Check if Firebase is available
         if (typeof firebase === 'undefined') {
-            throw new Error("Firebase SDK not loaded");
+            console.log("ℹ️ Firebase SDK not loaded; using local backend auth.");
+            return;
         }
 
-        console.log("🔥 Firebase SDK detected, initializing app...");
-        
-        // Initialize Firebase
-        firebase.initializeApp(firebaseConfig);
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
         firebaseAuth = firebase.auth();
         firebaseDb = firebase.firestore();
-        
-        console.log("✅ Firebase initialized successfully!");
-        
         isFirebaseInitialized = true;
-        
-        // Initialize authentication
-        initializeAuth();
-        
+        setupAuthStateListener();
+        console.log("✅ Firebase initialized (optional OAuth)");
     } catch (error) {
-        console.error("❌ Firebase initialization failed:", error);
-        showMessage("Firebase initialization failed: " + error.message, "error");
+        console.warn("⚠️ Firebase optional init skipped:", error);
     }
 }
 
@@ -117,14 +111,9 @@ function setupAuthStateListener() {
     });
 }
 
-// Email/Password Sign In
+// Email/Password Sign In (Local Backend Auth)
 async function handleEmailSignIn() {
     console.log("🔐 Starting email sign in...");
-    
-    if (!isFirebaseInitialized || !firebaseAuth) {
-        showMessage("Authentication service not available. Please refresh the page.", "error");
-        return;
-    }
 
     const email = document.getElementById('email')?.value.trim();
     const password = document.getElementById('password')?.value;
@@ -137,32 +126,37 @@ async function handleEmailSignIn() {
     showLoading(true);
 
     try {
-        console.log("🔄 Signing in with email:", email);
-        const userCredential = await firebaseAuth.signInWithEmailAndPassword(email, password);
-        const user = userCredential.user;
-        console.log("✅ Sign in successful:", user.uid);
-        
-        await setSessionAndRedirect(user);
-        
+        const response = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password })
+        });
+        const data = await response.json();
+
+        if (response.ok && data.status === 'success') {
+            showMessage('Welcome back! Redirecting...', 'success');
+            setTimeout(() => {
+                window.location.href = data.redirect_url || '/app';
+            }, 600);
+        } else {
+            showLoading(false);
+            showMessage(data.error || 'Sign in failed. Please check your credentials.', 'error');
+        }
     } catch (error) {
         console.error("❌ Sign in error:", error);
         showLoading(false);
-        handleAuthError(error);
+        showMessage('Network error while signing in. Please try again.', 'error');
     }
 }
 
-// Email/Password Sign Up
+// Email/Password Sign Up (Local Backend Auth)
 async function handleEmailSignUp() {
     console.log("📝 Starting email sign up...");
-    
-    if (!isFirebaseInitialized || !firebaseAuth) {
-        showMessage("Authentication service not available. Please refresh the page.", "error");
-        return;
-    }
 
     const email = document.getElementById('email')?.value.trim();
     const password = document.getElementById('password')?.value;
     const confirmPassword = document.getElementById('confirmPassword')?.value;
+    const gender = document.getElementById('gender')?.value || 'Prefer not to say';
 
     if (!email || !password || !confirmPassword) {
         showMessage('Please fill in all fields', 'error');
@@ -181,39 +175,27 @@ async function handleEmailSignUp() {
 
     showLoading(true);
 
-    const gender = document.getElementById('gender')?.value || 'Prefer not to say';
-
     try {
-        console.log("🔄 Creating user with email:", email);
-        const userCredential = await firebaseAuth.createUserWithEmailAndPassword(email, password);
-        const user = userCredential.user;
-        console.log("✅ User created:", user.uid);
-        
-        // Create user profile in Firestore
-        if (firebaseDb) {
-            try {
-                await firebaseDb.collection('users').doc(user.uid).set({
-                    email: email,
-                    name: email.split('@')[0],
-                    gender: gender,
-                    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-                    profileVisibility: 'Public',
-                    photo_url: '/static/default-profile.svg',
-                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-                });
-                console.log("✅ User profile created in Firestore");
-            } catch (firestoreError) {
-                console.error("❌ Firestore error (non-critical):", firestoreError);
-                // Continue even if Firestore fails
-            }
-        }
+        const response = await fetch('/api/auth/signup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password, gender })
+        });
+        const data = await response.json();
 
-        await setSessionAndRedirect(user);
-        
+        if (response.ok && data.status === 'success') {
+            showMessage('Account created! Redirecting to onboarding...', 'success');
+            setTimeout(() => {
+                window.location.href = data.redirect_url || '/onboarding';
+            }, 600);
+        } else {
+            showLoading(false);
+            showMessage(data.error || 'Could not create account. Please try again.', 'error');
+        }
     } catch (error) {
         console.error("❌ Sign up error:", error);
         showLoading(false);
-        handleAuthError(error);
+        showMessage('Network error while creating account. Please try again.', 'error');
     }
 }
 

@@ -4,14 +4,8 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 function initializeLandingPage() {
-    // Animate stats counter
-    animateStats();
-    
-    // Smooth scrolling for anchor links
+    // Smooth scrolling for anchor links (no layout-shifting counters or opacity-0 flashes)
     setupSmoothScrolling();
-    
-    // Add intersection observers for animations
-    setupScrollAnimations();
 }
 
 function animateStats() {

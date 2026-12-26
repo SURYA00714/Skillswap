@@ -113,9 +113,6 @@
                     </div>
                 </div>
                 <div class="header-actions" style="display:flex;align-items:center;gap:8px;">
-                    <button class="theme-toggle-btn" title="Toggle Light / Dark Mode" aria-label="Toggle Light / Dark Mode">
-                        <i class="fas fa-moon"></i>
-                    </button>
                     <a href="{{ url_for('main.app') }}" class="icon-btn" title="Back to Home" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none;color:inherit;">
                         <i class="fas fa-home"></i>
                     </a>
@@ -261,6 +258,5 @@
     </script>
     
     <script src="{{ url_for('static', filename='js/messages.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </body>
 </html>

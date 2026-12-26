@@ -33,9 +33,6 @@
         <button id="toggleEditBtn" class="btn-edit">
           <i class="fas fa-edit"></i> Edit Profile
         </button>
-        <button class="theme-toggle-btn" title="Toggle Light / Dark Mode" aria-label="Toggle Light / Dark Mode">
-          <i class="fas fa-moon"></i>
-        </button>
         <div class="user-avatar-container">
           <img src="{{ user_data.photo_url or '/static/default-profile.svg' }}" class="user-avatar" alt="User Avatar" onerror="this.src='/static/default-profile.svg'">
           <div class="online-status"></div>
@@ -1218,6 +1215,5 @@
   </script>
   <script src="{{ url_for('static', filename='js/skills-data.js') }}"></script>
   <script src="{{ url_for('static', filename='js/profile.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </body>
 </html>

@@ -156,9 +156,6 @@
           <p>Manage your skill exchange requests with futuristic precision</p>
         </div>
         <div style="display:flex;align-items:center;gap:12px;">
-          <button class="theme-toggle-btn" title="Toggle Light / Dark Mode" aria-label="Toggle Light / Dark Mode">
-            <i class="fas fa-moon"></i>
-          </button>
           <div class="user-info-header" onclick="viewUserProfile('{{ current_user_data.get('user_id', '') }}')">
             <img src="{{ current_user_data.get('photo_url', '/static/default-profile.png') }}" 
                  alt="Profile" class="user-avatar-header">
@@ -747,6 +744,5 @@
     window.updateSwapStatus = updateSwapStatus;
     window.showFullMessage = showFullMessage;
   </script>
-  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </body>
 </html>

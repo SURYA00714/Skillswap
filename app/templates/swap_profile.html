@@ -46,9 +46,6 @@
         </a>
       </nav>
       <div class="nav-right-actions" style="display:flex;align-items:center;gap:12px;">
-        <button class="theme-toggle-btn" title="Toggle Light / Dark Mode" aria-label="Toggle Light / Dark Mode">
-          <i class="fas fa-moon"></i>
-        </button>
       </div>
     </div>
   </header>
@@ -708,6 +705,5 @@ function handleMessageClick() {
     window.location.href = `/chat/{{ target_user_id }}`;
 }
 </script>
-<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 </body>
 </html>

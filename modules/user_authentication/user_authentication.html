@@ -109,7 +109,6 @@
       background: linear-gradient(135deg, rgba(99, 102, 241, 0.08) 0%, rgba(168, 85, 247, 0.08) 100%);
     }
 
-    [data-theme="dark"] .auth-centered-wrapper {
       background: linear-gradient(135deg, rgba(15, 23, 42, 0.8) 0%, rgba(30, 41, 59, 0.8) 100%);
     }
   </style>
@@ -141,10 +140,6 @@
 
       <!-- Theme Switcher -->
       <div style="display: flex; align-items: center; gap: 12px;">
-        <button class="theme-toggle-btn" title="Toggle Light / Dark Mode" aria-label="Toggle Light / Dark Mode">
-          <span class="theme-toggle-thumb"><i class="fas fa-moon"></i></span>
-          <span class="theme-toggle-text">Theme</span>
-        </button>
       </div>
     </div>
   </header>
@@ -489,7 +484,6 @@
   </main>
 
   <!-- Scripts -->
-  <script src="./js/theme.js"></script>
   <script src="./js/auth-standalone.js"></script>
   <script>
     let aioLogoutTimer = null;
